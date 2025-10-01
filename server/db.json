@@ -1,0 +1,68 @@
+{
+  "products": [
+    {
+      "id": "be2f",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "2",
+      "price": 121,
+      "image": "https://res.cloudinary.com/dqy5ubmde/image/upload/v1759311847/Session39/srgheopqimo3easfyzco.jpg",
+      "status": "active"
+    },
+    {
+      "id": "0998",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "3",
+      "price": 121,
+      "image": "https://res.cloudinary.com/dqy5ubmde/image/upload/v1759311863/Session39/qwsrptxbkuwaizqbnyrc.jpg",
+      "status": "active"
+    },
+    {
+      "id": "f5d5",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "3",
+      "price": 121,
+      "image": "",
+      "status": "active"
+    },
+    {
+      "id": "0cf2",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "2",
+      "price": 121,
+      "image": "",
+      "status": "active"
+    },
+    {
+      "id": "e4af",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "3",
+      "price": 121,
+      "image": "",
+      "status": "active"
+    },
+    {
+      "id": "a168",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "2",
+      "price": 121,
+      "image": "",
+      "status": "active"
+    },
+    {
+      "id": "75e5",
+      "code": "2424",
+      "name": "Ngô Trung Chiến",
+      "category": "2",
+      "price": 121,
+      "image": "",
+      "status": "active"
+    }
+  ],
+  "categories": []
+}

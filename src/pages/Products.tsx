@@ -1,38 +1,32 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Form,
   Image,
   Input,
   Modal,
-  Pagination,
   Select,
   Table,
+  message,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { v4 as uuidv4 } from "uuid";
+import { productApi, type Product } from "../api/products";
+import { uploadToCloudinary } from "../api/cloudinary";
 
 type ProductStatus = "active" | "inactive";
 
-type ProductRow = {
-  id: string;
-  code: string;
-  name: string;
-  category: string;
-  price: number;
-  image: string;
-  status: ProductStatus;
-};
+type ProductRow = Product;
 
 export default function Products() {
   const [rows, setRows] = useState<ProductRow[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ProductStatus | "">("");
-  const [page, setPage] = useState(1);
-  const pageSize = 5;
+
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
 
   const filtered = useMemo(() => {
     return rows
@@ -44,10 +38,7 @@ export default function Products() {
       .filter((r) => (statusFilter ? r.status === statusFilter : true));
   }, [rows, search, statusFilter]);
 
-  const paged = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, page]);
+
 
   const columns: ColumnsType<ProductRow> = [
     { title: "Mã", dataIndex: "code", key: "code", width: 120 },
@@ -93,15 +84,18 @@ export default function Products() {
 
   function onAdd() {
     setEditing(null);
+    setSelectedImageFile(null);
     setOpen(true);
   }
 
   function onEdit(row: ProductRow) {
     setEditing(row);
+    setSelectedImageFile(null);
     setOpen(true);
   }
 
-  function onDelete(id: string) {
+  async function onDelete(id: string) {
+    await productApi.remove(id);
     setRows((prev) => prev.filter((r) => r.id !== id));
   }
 
@@ -110,28 +104,55 @@ export default function Products() {
     name: string;
     category: string;
     price: number | string;
-    image?: string;
     status: ProductStatus;
   }
 
-  function onSubmit(values: ProductFormValues) {
-    const imageUrl =
-      typeof values.image === "string" ? values.image : values.image || "";
-    const next: ProductRow = {
-      id: editing?.id ?? uuidv4(),
-      code: values.code,
-      name: values.name,
-      category: values.category,
-      price: Number(values.price) || 0,
-      image: imageUrl,
-      status: values.status,
-    };
-    setRows((prev) => {
-      if (editing) return prev.map((r) => (r.id === editing.id ? next : r));
-      return [...prev, next];
-    });
-    setOpen(false);
+  async function onSubmit(values: ProductFormValues) {
+    try {
+      let imageUrl = editing?.image || "";
+      if (selectedImageFile) {
+        imageUrl = await uploadToCloudinary(selectedImageFile);
+      }
+
+      const next: ProductRow = {
+        id: editing?.id ?? uuidv4(),
+        code: values.code,
+        name: values.name,
+        category: values.category,
+        price: Number(values.price) || 0,
+        image: imageUrl,
+        status: values.status,
+      };
+      if (editing) {
+        await productApi.update(editing.id, {
+          ...next,
+          id: undefined as never,
+        });
+        setRows((prev) => prev.map((r) => (r.id === editing.id ? next : r)));
+        message.success("Cập nhật sản phẩm thành công");
+      } else {
+        const created = await productApi.create({
+          ...next,
+          id: undefined as never,
+        });
+        setRows((prev) => [...prev, created]);
+        message.success("Thêm mới sản phẩm thành công");
+      }
+      setOpen(false);
+    } catch (error) {
+      console.error(error);
+      message.error(
+        "Không thể lưu sản phẩm. Kiểm tra server API hoặc kết nối mạng."
+      );
+    }
   }
+
+  useEffect(() => {
+    (async () => {
+      const data = await productApi.list();
+      setRows(data);
+    })();
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -163,21 +184,7 @@ export default function Products() {
         />
       </div>
 
-      <Table
-        columns={columns}
-        dataSource={paged}
-        pagination={false}
-        rowKey="id"
-      />
-
-      <div className="flex justify-end">
-        <Pagination
-          current={page}
-          pageSize={pageSize}
-          total={filtered.length}
-          onChange={setPage}
-        />
-      </div>
+      <Table columns={columns} dataSource={filtered} rowKey="id" />
 
       <Modal
         title={editing ? "Sửa sản phẩm" : "Thêm mới sản phẩm"}
@@ -226,8 +233,15 @@ export default function Products() {
           >
             <Input type="number" min={0} />
           </Form.Item>
-          <Form.Item name="image" label="Ảnh (URL)">
-            <Input type="file" placeholder="Dán URL ảnh" />
+          <Form.Item label="Ảnh (tải lên)">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setSelectedImageFile(f);
+              }}
+            />
           </Form.Item>
           <Form.Item
             name="status"

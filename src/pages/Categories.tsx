@@ -1,23 +1,18 @@
-import { useMemo, useState } from "react";
-import { Button, Form, Input, Modal, Pagination, Select, Table } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import { Button, Form, Input, Modal, Select, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { v4 as uuidv4 } from "uuid";
+import { categoryApi, type Category } from "../api/categories";
 
 type CategoryStatus = "active" | "inactive";
 
-type CategoryRow = {
-  id: string;
-  name: string;
-  description: string;
-  status: CategoryStatus;
-};
+type CategoryRow = Category;
 
 export default function Categories() {
   const [rows, setRows] = useState<CategoryRow[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<CategoryStatus | "">("");
-  const [page, setPage] = useState(1);
-  const pageSize = 5;
+  // Bỏ phân trang: hiển thị toàn bộ danh sách đã lọc
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryRow | null>(null);
@@ -30,10 +25,7 @@ export default function Categories() {
       .filter((r) => (statusFilter ? r.status === statusFilter : true));
   }, [rows, search, statusFilter]);
 
-  const paged = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, page]);
+  // Không còn tách trang, dùng trực tiếp filtered
 
   const columns: ColumnsType<CategoryRow> = [
     { title: "Tên", dataIndex: "name", key: "name" },
@@ -72,7 +64,8 @@ export default function Categories() {
     setOpen(true);
   }
 
-  function onDelete(id: string) {
+  async function onDelete(id: string) {
+    await categoryApi.remove(id);
     setRows((prev) => prev.filter((r) => r.id !== id));
   }
 
@@ -82,19 +75,44 @@ export default function Categories() {
     status: CategoryStatus;
   }
 
-  function onSubmit(values: CategoryFormValues) {
-    const next: CategoryRow = {
-      id: editing?.id ?? uuidv4(),
-      name: values.name,
-      description: values.description || "",
-      status: values.status,
-    };
-    setRows((prev) => {
-      if (editing) return prev.map((r) => (r.id === editing.id ? next : r));
-      return [...prev, next];
-    });
-    setOpen(false);
+  async function onSubmit(values: CategoryFormValues) {
+    try {
+      const next: CategoryRow = {
+        id: editing?.id ?? uuidv4(),
+        name: values.name,
+        description: values.description || "",
+        status: values.status,
+      };
+      if (editing) {
+        await categoryApi.update(editing.id, {
+          ...next,
+          id: undefined as never,
+        });
+        setRows((prev) => prev.map((r) => (r.id === editing.id ? next : r)));
+        message.success("Cập nhật danh mục thành công");
+      } else {
+        const created = await categoryApi.create({
+          ...next,
+          id: undefined as never,
+        });
+        setRows((prev) => [...prev, created]);
+        message.success("Thêm mới danh mục thành công");
+      }
+      setOpen(false);
+    } catch (error) {
+      console.error(error);
+      message.error(
+        "Không thể lưu danh mục. Kiểm tra server API hoặc kết nối mạng."
+      );
+    }
   }
+
+  useEffect(() => {
+    (async () => {
+      const data = await categoryApi.list();
+      setRows(data);
+    })();
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -126,21 +144,7 @@ export default function Categories() {
         />
       </div>
 
-      <Table
-        columns={columns}
-        dataSource={paged}
-        pagination={false}
-        rowKey="id"
-      />
-
-      <div className="flex justify-end">
-        <Pagination
-          current={page}
-          pageSize={pageSize}
-          total={filtered.length}
-          onChange={setPage}
-        />
-      </div>
+      <Table columns={columns} dataSource={filtered} rowKey="id" />
 
       <Modal
         title={editing ? "Sửa danh mục" : "Thêm mới danh mục"}
